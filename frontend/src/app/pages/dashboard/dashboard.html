@@ -1,23 +1,26 @@
+
 <main class="page">
   <header class="head">
     <div>
       <h1>{{ 'Today at Saif Restaurant' | translate }}</h1>
       <p class="sub">{{ date | date: 'fullDate' }}</p>
     </div>
-   
-     <span class="open">
-  <i></i>
-  {{ (isWeekend ? 'Kitchen open until 12:00 AM' : 'Kitchen open until 11:00 PM') | translate }}
-</span>
-      
+
+    <span class="open">
+      <i></i>
+      {{ (isWeekend ? 'Kitchen open until 12:00 AM' : 'Kitchen open until 11:00 PM') | translate }}
+    </span>
   </header>
 
   <section class="strip" [attr.aria-label]="'Summary' | translate">
-    @for (info of restaurantinfo(); track info.title) {
+    @for (info of restaurantInfo(); track info.title) {
       <div class="stat">
-        <span class="label">{{ (info.title) | translate }}</span>
+        <span class="label">{{ info.title | translate }}</span>
         <b>{{ info.value }}</b>
-        <small [class.up]="info.color === 'up'">{{ info.change }} {{ (info.describe) | translate }}</small>
+        <small [class.up]="info.color === 'up'">
+          {{ (info.change ?? '') | translate }}
+          {{ info.describe | translate }}
+        </small>
       </div>
     }
   </section>
@@ -26,8 +29,8 @@
     <div class="block-head">
       <h2>{{ 'On the kitchen board' | translate }}</h2>
       <div class="head-actions">
-        <span class="count">{{ ordertickets().length }} {{ 'orders' | translate }}</span>
-        <button class="new-btn" type="button" (click)="onNewOrder()">
+        <span class="count">{{ orderTickets().length }} {{ 'orders' | translate }}</span>
+        <button class="new-btn" type="button" (click)="navigateToNewOrder()">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
@@ -37,7 +40,10 @@
     </div>
 
     <div class="tickets">
-     @for (order of ordertickets().filter(o => o.orderstatus.toLowerCase() !== 'cancelled'); track order.id) {
+      @for (
+        order of orderTickets().filter((o) => o.orderstatus.toLowerCase() !== 'cancelled');
+        track order.id
+      ) {
         @let status = order.orderstatus.toLowerCase();
         @let saving = savingOrderIds().includes(order.id);
 
@@ -57,16 +63,16 @@
               [class.served]="status === 'served'"
               [class.cancelled]="status === 'cancelled'"
             >
-              {{ (order.orderstatus) | translate }}
+              {{ order.orderstatus | translate }}
             </span>
           </div>
 
-          <p class="t-table">{{ (order.table) | translate }}</p>
+          <p class="t-table">{{ order.table | translate }}</p>
 
           <ul>
             @for (dish of order.dishes; track $index) {
               <li>
-                <span>{{ dish.quantity }}×</span> {{ (dish.name) | translate }}
+                <span>{{ dish.quantity }}×</span> {{ dish.name | translate }}
               </li>
             }
           </ul>
@@ -75,12 +81,22 @@
             <p class="t-time">{{ 'Order cancelled' | translate }}</p>
           } @else if (status === 'served') {
             <p class="t-time">{{ 'Served and enjoyed' | translate }}</p>
-            <button class="t-btn" type="button" [disabled]="saving" (click)="markAs(order.id)">
+            <button
+              class="t-btn"
+              type="button"
+              [disabled]="saving"
+              (click)="advanceOrderStatus(order.id)"
+            >
               {{ 'Return to Received' | translate }}
             </button>
           } @else if (status === 'received' || status === 'in the kitchen') {
             <p class="t-time">{{ readyTimeLabel(order) }}</p>
-            <button class="t-btn" type="button" [disabled]="saving" (click)="markAs(order.id)">
+            <button
+              class="t-btn"
+              type="button"
+              [disabled]="saving"
+              (click)="advanceOrderStatus(order.id)"
+            >
               {{ (status === 'received' ? 'Start Cooking' : 'Mark as Served') | translate }}
             </button>
             <button
@@ -100,17 +116,20 @@
   <div class="two">
     <section class="block">
       <div class="block-head">
-        <h2>{{ 'Tonight\'s reservations' | translate }}</h2>
-        <span class="count">{{ tonightreservations().length }} {{ 'of 24' | translate }}</span>
+        <h2>{{ "Tonight's reservations" | translate }}</h2>
+        <span class="count">{{ tonightReservations().length }} {{ 'of 24' | translate }}</span>
       </div>
 
       <ol class="slots">
-        @for (reservation of tonightreservations(); track reservation.time) {
+        @for (reservation of tonightReservations(); track reservation.time) {
           <li>
             <time>{{ reservation.time }}</time>
             <div>
               <b>{{ reservation.name }}</b>
-              <small>{{ reservation.guests }} {{ 'guests ·' | translate }} {{ (reservation.table) | translate }}</small>
+              <small>
+                {{ reservation.guests }} {{ 'guests ·' | translate }}
+                {{ reservation.table | translate }}
+              </small>
             </div>
           </li>
         }
@@ -124,10 +143,10 @@
       </div>
 
       <ul class="dishes">
-        @for (dish of mostordered(); track dish.name) {
+        @for (dish of mostOrdered(); track dish.name) {
           <li>
             <div class="d-row">
-              <b>{{ (dish.name) | translate }}</b>
+              <b>{{ dish.name | translate }}</b>
               <span>{{ dish.quantity }}</span>
             </div>
             <div class="bar">
