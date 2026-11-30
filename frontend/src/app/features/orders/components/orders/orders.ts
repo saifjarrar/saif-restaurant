@@ -14,18 +14,18 @@ import { TranslatePipe } from '../../../../i18n/translate.pipe';
 export class Orders implements OnInit {
   private orderService = inject(OrderService);
 
-  ordertickets = signal<OrderTicket[]>([]);
+  orderTickets = signal<OrderTicket[]>([]);
 
   readonly selectedOrderId = signal<number | null>(null);
 
   readonly selectedOrder = computed(() => {
-    const orders = this.ordertickets();
+    const orders = this.orderTickets();
 
     return orders.find((order) => order.id === this.selectedOrderId()) ?? orders[0] ?? null;
   });
 
   readonly orderCounts = computed(() => {
-    const orders = this.ordertickets();
+    const orders = this.orderTickets();
 
     const counts = {
       all: orders.length,
@@ -61,7 +61,7 @@ export class Orders implements OnInit {
   ngOnInit(): void {
     this.orderService.getOrders().subscribe({
       next: (data: OrderData) => {
-        this.ordertickets.set(data.ordertickets ?? []);
+        this.orderTickets.set(data.ordertickets ?? []);
       },
       error: (err: any) => {
         alert(err.error?.message ?? err.message);

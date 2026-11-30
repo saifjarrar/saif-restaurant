@@ -10,7 +10,7 @@ import {
 } from '../../services/dashboard-service/dashboard-service';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { finalize, map, Observable, timer } from 'rxjs';
+import { finalize, map, Observable, tap, timer } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
@@ -21,69 +21,101 @@ import { toSignal } from '@angular/core/rxjs-interop';
   imports: [TranslatePipe, DatePipe],
 })
 export class Dashboard implements OnInit {
-  date = new Date();
-  router = inject(Router);
-  dashboardService = inject(DashboardService);
+  readonly date = new Date();
 
-  restaurantinfo = signal<RestaurantInfo[]>([]);
-  ordertickets = signal<OrderTicket[]>([]);
-  tonightreservations = signal<Reservation[]>([]);
-  mostordered = signal<MostOrdered[]>([]);
+  readonly router = inject(Router);
+
+  readonly dashboardService = inject(DashboardService);
+
+  readonly restaurantInfo = signal<RestaurantInfo[]>([]);
+  readonly orderTickets = signal<OrderTicket[]>([]);
+  readonly tonightReservations = signal<Reservation[]>([]);
+  readonly mostOrdered = signal<MostOrdered[]>([]);
 
   ngOnInit(): void {
+    this.loadDashboard();
+  }
+
+  private loadDashboard(): void {
     this.dashboardService.getDashboard().subscribe({
       next: (data: DashboardData) => {
-        this.restaurantinfo.set(data.restaurantinfo ?? []);
-        this.ordertickets.set(data.ordertickets ?? []);
-        this.tonightreservations.set(data.tonightreservations ?? []);
-        this.mostordered.set(data.mostordered ?? []);
+        this.updateDashboardSummary(data);
+        this.orderTickets.set(data.ordertickets ?? []);
+        this.tonightReservations.set(data.tonightreservations ?? []);
       },
-      error: (err: any) => {
-        alert(err.error?.message ?? err.message);
+      error: (error) => {
+        alert(error.error?.message ?? error.message);
       },
     });
   }
 
   readonly savingOrderIds = signal<number[]>([]);
 
-  markAs(id: number): void {
-    this.saveOrder(id, this.dashboardService.advanceOrder(id));
+  advanceOrderStatus(orderId: number): void {
+    this.saveOrder(orderId, this.dashboardService.advanceOrderStatus(orderId));
   }
 
-  cancelOrder(id: number): void {
-    this.saveOrder(id, this.dashboardService.cancelOrder(id));
+  cancelOrder(orderId: number): void {
+    const cancellationRequest = this.dashboardService
+      .cancelOrder(orderId)
+      .pipe(tap(() => this.refreshDashboardSummary()));
+
+    this.saveOrder(orderId, cancellationRequest);
   }
 
-  private saveOrder(id: number, request: Observable<OrderTicket>): void {
-    if (this.savingOrderIds().includes(id)) return;
+  private saveOrder(orderId: number, updateRequest: Observable<OrderTicket>): void {
+    if (this.savingOrderIds().includes(orderId)) return;
 
-    this.savingOrderIds.update((ids) => [...ids, id]);
+    this.savingOrderIds.update((pendingIds) => [...pendingIds, orderId]);
 
-    request
+    updateRequest
       .pipe(
         finalize(() => {
-          this.savingOrderIds.update((ids) => ids.filter((orderId) => orderId !== id));
+          this.savingOrderIds.update((pendingIds) =>
+            pendingIds.filter((pendingOrderId) => pendingOrderId !== orderId),
+          );
         }),
       )
       .subscribe({
-        next: (updated) => {
-          this.ordertickets.update((orders) =>
-            orders.map((order) => (order.id === updated.id ? updated : order)),
-          );
+        next: (updatedOrder) => {
+          this.replaceOrderInList(updatedOrder);
         },
-        error: (err) => alert(err.error?.message ?? 'Could not update the order.'),
+        error: (error) => alert(error.error?.message ?? 'Could not update the order.'),
       });
   }
 
-  barWidth(quantity: number): number {
-    const max = Math.max(...this.mostordered().map((d) => d.quantity), 1);
+  private replaceOrderInList(updatedOrder: OrderTicket): void {
+    this.orderTickets.update((orders) =>
+      orders.map((order) => (order.id === updatedOrder.id ? updatedOrder : order)),
+    );
+  }
 
-    return (quantity / max) * 100;
+  private refreshDashboardSummary(): void {
+    this.dashboardService.getDashboard().subscribe({
+      next: (data: DashboardData) => {
+        this.updateDashboardSummary(data);
+      },
+      error: (error) => {
+        alert(error.error?.message ?? 'Could not refresh dashboard sales.');
+      },
+    });
   }
-  onNewOrder() {
+
+  private updateDashboardSummary(data: DashboardData): void {
+    this.restaurantInfo.set(data.restaurantinfo ?? []);
+    this.mostOrdered.set(data.mostordered ?? []);
+  }
+
+  barWidth(quantity: number): number {
+    const maxQuantity = Math.max(...this.mostOrdered().map((dish) => dish.quantity), 1);
+
+    return (quantity / maxQuantity) * 100;
+  }
+
+  navigateToNewOrder(): void {
     this.router.navigateByUrl('/layout/orders/new-order');
-    this.dashboardService.getDashboard();
   }
+
   private readonly now = toSignal(timer(0, 1000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
@@ -97,6 +129,7 @@ export class Dashboard implements OnInit {
 
     return minutes > 0 ? `Ready in about ${minutes} min` : 'Estimated ready time reached';
   }
+
   get isWeekend(): boolean {
     const day = new Date().getDay();
     return day === 5 || day === 6;

@@ -1,11 +1,10 @@
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { API_URL } from '../../config/api-url';
-import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize, timeout } from 'rxjs';
-import { AuthService, LoginResponse } from '../../services/auth-service/auth-service';
+import { finalize, timeout, TimeoutError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { AuthService } from '../../services/auth-service/auth-service';
 
 @Component({
   imports: [TranslatePipe, ReactiveFormsModule],
@@ -14,7 +13,6 @@ import { AuthService, LoginResponse } from '../../services/auth-service/auth-ser
   templateUrl: './login.html',
 })
 export class Login {
-  http = inject(HttpClient);
   router = inject(Router);
   auth = inject(AuthService);
 
@@ -44,9 +42,12 @@ export class Login {
     }
 
     this.submitting.set(true);
-    this.http
-      .post<LoginResponse>(`${API_URL}/Auth/login`, this.userform.value)
-      .pipe(timeout(75_000), finalize(() => this.submitting.set(false)))
+    this.auth
+      .login(this.userform.value)
+      .pipe(
+        timeout(75_000),
+        finalize(() => this.submitting.set(false)),
+      )
       .subscribe({
         next: (response) => {
           if (response.isSuccess && response.result) {
@@ -60,28 +61,16 @@ export class Login {
           }
         },
 
-        error: (err) => {
-          if (err.name === 'TimeoutError') {
-            this.errorMessage.set('The server took too long to respond. Please try again.');
-          } else if (err.status === 0) {
-            this.errorMessage.set('Unable to connect to the server. Please try again later.');
-          } else if (err.status === 423) {
-            this.errorMessage.set('Your account has been temporarily locked after 5 failed login attempts. Please try again in 10 minutes.');
-          } else if (err.status === 401) {
-            this.errorMessage.set('Incorrect email or password. Please check your credentials.');
-          } else if (err.status === 400) {
-            this.errorMessage.set(this.getReadableError(err.error?.errors));
-          } else if (err.status >= 500) {
-            this.errorMessage.set('Something went wrong on the server. Please try again later.');
-          } else {
-            this.errorMessage.set('Login failed. Please try again.');
-          }
+        error: (error) => {
+          this.errorMessage.set(this.getLoginErrorMessage(error));
         },
       });
   }
 
   getReadableError(errors?: string[]): string {
-    const error = (Array.isArray(errors) ? errors : []).find((item) => item && item.trim() !== '' && item.trim() !== '-');
+    const error = (Array.isArray(errors) ? errors : []).find(
+      (item) => item && item.trim() !== '' && item.trim() !== '-',
+    );
 
     if (!error) {
       return 'Unable to log in. Please check your credentials and try again.';
@@ -107,6 +96,33 @@ export class Login {
     }
 
     return 'Unable to log in. Please check your credentials and try again.';
+  }
+
+  private getLoginErrorMessage(error: HttpErrorResponse | TimeoutError): string {
+    if (error instanceof TimeoutError) {
+      return 'The server took too long to respond. Please try again.';
+    }
+
+    switch (error.status) {
+      case 0:
+        return 'Unable to connect to the server. Please try again later.';
+
+      case 423:
+        return 'Your account has been temporarily locked after 5 failed login attempts. Please try again in 10 minutes.';
+
+      case 401:
+        return 'Incorrect email or password. Please check your credentials.';
+
+      case 400:
+        return this.getReadableError(error.error?.errors);
+
+      default:
+        if (error.status >= 500) {
+          return 'Something went wrong on the server. Please try again later.';
+        }
+
+        return 'Login failed. Please try again.';
+    }
   }
 
   onSignup() {

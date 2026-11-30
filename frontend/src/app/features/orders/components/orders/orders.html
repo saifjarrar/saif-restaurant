@@ -2,21 +2,54 @@
   <header class="head">
     <div>
       <h1>{{ 'Orders' | translate }}</h1>
-      <p class="sub">{{ 'Everything the kitchen is working on, and what has gone out tonight.' | translate }}</p>
+      <p class="sub">
+        {{ 'Everything the kitchen is working on, and what has gone out tonight.' | translate }}
+      </p>
     </div>
     <span class="today"
-      ><b>{{ ordertickets().length }}</b> {{ 'orders today' | translate }}</span
+      ><b>{{ orderTickets().length }}</b> {{ 'orders today' | translate }}</span
     >
   </header>
 
   <div class="layout">
     <section class="left" [attr.aria-label]="'Orders list' | translate">
       <!-- CSS-only status filter (no TypeScript needed) -->
-      <input class="filter" type="radio" name="status" id="f-all" checked [attr.aria-label]="'All' | translate" />
-      <input class="filter" type="radio" name="status" id="f-received" [attr.aria-label]="'Received' | translate" />
-      <input class="filter" type="radio" name="status" id="f-cooking" [attr.aria-label]="'In the kitchen' | translate" />
-      <input class="filter" type="radio" name="status" id="f-served" [attr.aria-label]="'Served' | translate" />
-      <input class="filter" type="radio" name="status" id="f-cancelled" [attr.aria-label]="'Cancelled' | translate" />
+      <input
+        class="filter"
+        type="radio"
+        name="status"
+        id="f-all"
+        checked
+        [attr.aria-label]="'All' | translate"
+      />
+      <input
+        class="filter"
+        type="radio"
+        name="status"
+        id="f-received"
+        [attr.aria-label]="'Received' | translate"
+      />
+      <input
+        class="filter"
+        type="radio"
+        name="status"
+        id="f-cooking"
+        [attr.aria-label]="'In the kitchen' | translate"
+      />
+      <input
+        class="filter"
+        type="radio"
+        name="status"
+        id="f-served"
+        [attr.aria-label]="'Served' | translate"
+      />
+      <input
+        class="filter"
+        type="radio"
+        name="status"
+        id="f-cancelled"
+        [attr.aria-label]="'Cancelled' | translate"
+      />
 
       <!-- The numbers except "All" are still fixed, they will be calculated in the TypeScript step -->
       <nav class="tabs" [attr.aria-label]="'Order status' | translate">
@@ -38,7 +71,7 @@
       </nav>
 
       <ul class="orders">
-        @for (order of ordertickets(); track order.id) {
+        @for (order of orderTickets(); track order.id) {
           <!-- One row per order. The status class colours the edge and is used by the filter -->
           <li
             class="order"
@@ -57,14 +90,14 @@
             ></button>
             <div class="who">
               <b>{{ order.ordernum }}</b>
-              <small>{{ (order.table) | translate }}</small>
+              <small>{{ order.table | translate }}</small>
             </div>
 
             <!-- All the dishes live inside ONE cell, so the columns stay aligned -->
             <ul class="what">
               @for (dish of order.dishes; track dish.name) {
                 <li>
-                  <span>{{ dish.quantity }}×</span> {{ (dish.name) | translate }}
+                  <span>{{ dish.quantity }}×</span> {{ dish.name | translate }}
                 </li>
               }
             </ul>
@@ -82,7 +115,7 @@
               [class.cooking]="order.orderstatus.toLowerCase() == 'in the kitchen'"
               [class.served]="order.orderstatus.toLowerCase() == 'served'"
               [class.cancelled]="order.orderstatus.toLowerCase() == 'cancelled'"
-              >{{ (order.orderstatus) | translate }}</span
+              >{{ order.orderstatus | translate }}</span
             >
           </li>
         }
@@ -104,12 +137,12 @@
               [class.served]="status === 'served'"
               [class.cancelled]="status === 'cancelled'"
             >
-              {{ (order.orderstatus) | translate }}
+              {{ order.orderstatus | translate }}
             </span>
           </div>
 
           <p class="r-meta">
-            {{ (order.table) | translate }}
+            {{ order.table | translate }}
             @if (order.createdAt) {
               ·
               <time [attr.datetime]="order.createdAt">{{
@@ -138,7 +171,7 @@
           <ul class="lines">
             @for (dish of order.dishes; track $index) {
               <li>
-                <span>{{ dish.quantity }}× {{ (dish.name) | translate }}</span>
+                <span>{{ dish.quantity }}× {{ dish.name | translate }}</span>
                 <b>
                   {{
                     dish.unitPrice == null
@@ -158,7 +191,9 @@
           </dl>
 
           @if (order.readyAt && (status === 'received' || status === 'in the kitchen')) {
-            <p class="r-note">{{ 'Estimated ready at' | translate }} {{ order.readyAt | date: 'shortTime' }}</p>
+            <p class="r-note">
+              {{ 'Estimated ready at' | translate }} {{ order.readyAt | date: 'shortTime' }}
+            </p>
           }
         </div>
       } @else {

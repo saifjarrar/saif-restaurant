@@ -1,18 +1,11 @@
 import { LanguageService } from '../../i18n/language';
 import { TranslatePipe } from '../../i18n/translate.pipe';
-import { API_URL } from '../../config/api-url';
-import { HttpClient } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize, timeout } from 'rxjs';
-
-interface SignupResponse {
-  isSuccess?: boolean;
-  result?: any;
-  errors?: string[];
-  message?: string;
-}
+import { finalize, timeout, TimeoutError } from 'rxjs';
+import { AuthService } from '../../services/auth-service/auth-service';
 
 @Component({
   imports: [TranslatePipe, ReactiveFormsModule],
@@ -22,8 +15,8 @@ interface SignupResponse {
 })
 export class Signup {
   private readonly language = inject(LanguageService);
+  private readonly auth = inject(AuthService);
   router = inject(Router);
-  http = inject(HttpClient);
 
   readonly errorMessage = signal('');
   readonly submitting = signal(false);
@@ -66,10 +59,12 @@ export class Signup {
 
     this.submitting.set(true);
 
-    this.submitting.set(true);
-    this.http
-      .post<SignupResponse>(`${API_URL}/Auth/register`, signupvalue)
-      .pipe(timeout(75_000), finalize(() => this.submitting.set(false)))
+    this.auth
+      .signup(signupvalue)
+      .pipe(
+        timeout(75_000),
+        finalize(() => this.submitting.set(false)),
+      )
       .subscribe({
         next: (response) => {
           if (response.isSuccess && response.result) {
@@ -79,18 +74,8 @@ export class Signup {
             this.errorMessage.set(this.getReadableError(response.errors, response.message));
           }
         },
-        error: (err) => {
-          if (err.name === 'TimeoutError') {
-            this.errorMessage.set('The server took too long to respond. Please try again.');
-          } else if (err.status === 0) {
-            this.errorMessage.set('Unable to connect to the server. Please try again later.');
-          } else if (err.status === 400 || err.status === 409) {
-            this.errorMessage.set(this.getReadableError(err.error?.errors, err.error?.message));
-          } else if (err.status >= 500) {
-            this.errorMessage.set('Something went wrong on the server. Please try again later.');
-          } else {
-            this.errorMessage.set(this.getReadableError(err.error?.errors, err.error?.message));
-          }
+        error: (error) => {
+          this.errorMessage.set(this.getSignupErrorMessage(error));
         },
       });
   }
@@ -123,6 +108,22 @@ export class Signup {
     }
 
     return 'Unable to create your account. Please check your information and try again.';
+  }
+
+  private getSignupErrorMessage(error: HttpErrorResponse | TimeoutError): string {
+    if (error instanceof TimeoutError) {
+      return 'The server took too long to respond. Please try again.';
+    }
+
+    if (error.status === 0) {
+      return 'Unable to connect to the server. Please try again later.';
+    }
+
+    if (error.status >= 500) {
+      return 'Something went wrong on the server. Please try again later.';
+    }
+
+    return this.getReadableError(error.error?.errors, error.error?.message);
   }
 
   onLogin() {
