@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DashboardService } from '../../services/dashboard-service/dashboard-service';
 import { AuthService } from '../../services/auth-service/auth-service';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-reservation',
@@ -75,30 +76,25 @@ export class Reservation {
     return `${year}-${month}-${day}`;
   }
 
-  confirm() {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const request = this.form.getRawValue();
-
-    this.isSending.set(true);
-    this.errorMessage.set('');
-
-    this.dashboardService.createReservation(request).subscribe({
-      next: () => {
-        this.isSending.set(false);
-        this.router.navigateByUrl('/layout/dashboard');
-      },
-
-      error: (err) => {
-        this.isSending.set(false);
-        this.errorMessage.set(err.error?.message ?? 'Something went wrong. Please try again.');
-      },
+  confirm(): void {
+    this.submitReservation(() => {
+      this.router.navigateByUrl('/layout/dashboard');
     });
   }
-  confirmcustomer() {
+
+  confirmcustomer(): void {
+    this.submitReservation(() => {
+      alert(this.language.translate('Reservation created successfully!'));
+    });
+  }
+
+  private submitReservation(onSuccess: () => void): void {
+    if (this.isSending()) return;
+
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -109,16 +105,16 @@ export class Reservation {
     this.isSending.set(true);
     this.errorMessage.set('');
 
-    this.dashboardService.createReservation(request).subscribe({
-      next: () => {
-        this.isSending.set(false);
-        alert(this.language.translate('Reservation created successfully!'));
-      },
-
-      error: (err) => {
-        this.isSending.set(false);
-        this.errorMessage.set(err.error?.message ?? 'Something went wrong. Please try again.');
-      },
-    });
+    this.dashboardService
+      .createReservation(request)
+      .pipe(finalize(() => this.isSending.set(false)))
+      .subscribe({
+        next: () => {
+          onSuccess();
+        },
+        error: (error) => {
+          this.errorMessage.set(error.error?.message ?? 'Something went wrong. Please try again.');
+        },
+      });
   }
 }
