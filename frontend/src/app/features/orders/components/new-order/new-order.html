@@ -1,111 +1,190 @@
 <div class="overlay">
-  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="no-title">
+  <section
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="no-title"
+    aria-describedby="no-description"
+  >
     <header class="m-head">
       <div>
         <h2 id="no-title">{{ 'New order' | translate }}</h2>
-        <p>{{ 'Choose a table and the dishes, then send the order to the kitchen.' | translate }}</p>
+        <p id="no-description">
+          {{ 'Choose a table and the dishes, then send the order to the kitchen.' | translate }}
+        </p>
       </div>
-      <button class="close" type="button" [attr.aria-label]="'Close' | translate" (click)="onDashboard()">
+      <button
+        class="close"
+        type="button"
+        [disabled]="isSending()"
+        [attr.aria-label]="'Close' | translate"
+        (click)="onDashboard()"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </header>
 
-    <div class="m-body" [formGroup]="form">
-      <div class="field">
-        <label for="no-table">{{ 'Table' | translate }}</label>
-        <select id="no-table" formControlName="table">
-          <option value="" disabled>{{ 'Choose a table' | translate }}</option>
-          <option value="Table 1">{{ 'Table 1' | translate }}</option>
-          <option value="Table 2">{{ 'Table 2' | translate }}</option>
-          <option value="Table 3">{{ 'Table 3' | translate }}</option>
-          <option value="Table 4">{{ 'Table 4' | translate }}</option>
-          <option value="Table 5">{{ 'Table 5' | translate }}</option>
-          <option value="Table 6">{{ 'Table 6' | translate }}</option>
-          <option value="Table 7">{{ 'Table 7' | translate }}</option>
-          <option value="Table 8">{{ 'Table 8' | translate }}</option>
-          <option value="Terrace">{{ 'Terrace' | translate }}</option>
-        </select>
-
-        @if (form.controls.table.touched && form.controls.table.invalid) {
-          <p class="error-text">{{ 'Please choose a table' | translate }}</p>
-        }
-      </div>
-
-      <fieldset class="dishes" formArrayName="dishes">
-        <legend>{{ 'Dishes' | translate }}</legend>
-
-        @for (row of dishes.controls; track row; let i = $index) {
-          <div class="dish-row" [formGroupName]="i">
-            <select [attr.aria-label]="'Dish' | translate" formControlName="name">
-              <option value="" disabled>{{ 'Choose a dish' | translate }}</option>
-              <optgroup [label]="'Starters' | translate">
-                <option value="Hummus">{{ 'Hummus' | translate }}</option>
-                <option value="Falafel">{{ 'Falafel' | translate }}</option>
-                <option value="Fattoush Salad">{{ 'Fattoush Salad' | translate }}</option>
-                <option value="Mutabbal">{{ 'Mutabbal' | translate }}</option>
-                <option value="Kibbeh">{{ 'Kibbeh' | translate }}</option>
-              </optgroup>
-              <optgroup [label]="'Mains' | translate">
-                <option value="Chicken Shawarma">{{ 'Chicken Shawarma' | translate }}</option>
-                <option value="Beef Kofta">{{ 'Beef Kofta' | translate }}</option>
-                <option value="Mansaf">{{ 'Mansaf' | translate }}</option>
-                <option value="Lamb Tagine">{{ 'Lamb Tagine' | translate }}</option>
-                 <option value="Beef Burger">{{ 'Beef Burger' | translate }}</option>
-              </optgroup>
-              <optgroup [label]="'Grills' | translate">
-                <option value="Grilled Chicken">{{ 'Grilled Chicken' | translate }}</option>
-                <option value="Grilled Salmon">{{ 'Grilled Salmon' | translate }}</option>
-                <option value="Grilled sea bass">{{ 'Grilled sea bass' | translate }}</option>
-                <option value="Shish Tawook">{{ 'Shish Tawook' | translate }}</option>
-                <option value="Grilled Lamb Chops">{{ 'Grilled Lamb Chops' | translate }}</option>
-              </optgroup>
-              <optgroup [label]="'Desserts' | translate">
-                <option value="Knafeh">{{ 'Knafeh' | translate }}</option>
-                <option value="Baklava">{{ 'Baklava' | translate }}</option>
-                <option value="Chocolate Mousse">{{ 'Chocolate Mousse' | translate }}</option>
-                <option value="Rice Pudding">{{ 'Rice Pudding' | translate }}</option>
-              </optgroup>
-              <optgroup [label]="'Drinks' | translate">
-                <option value="Mint lemonade">{{ 'Mint lemonade' | translate }}</option>
-                <option value="Pomegranate Juice">{{ 'Pomegranate Juice' | translate }}</option>
-                <option value="Turkish Coffee">{{ 'Turkish Coffee' | translate }}</option>
-                <option value="Arabic Tea">{{ 'Arabic Tea' | translate }}</option>
-                <option value="Rose Water Lemonade">{{ 'Rose Water Lemonade' | translate }}</option>
-              </optgroup>
-            </select>
-
-            <input type="number" min="1" formControlName="quantity" [attr.aria-label]="'Quantity' | translate" />
-
+    <div class="m-body">
+      <fieldset
+        class="table-picker"
+        [disabled]="isSending()"
+        [attr.aria-describedby]="
+          form.controls.table.touched && form.controls.table.invalid ? 'table-error' : null
+        "
+      >
+        <legend>{{ 'Choose a table' | translate }}</legend>
+        <div class="table-options">
+          @for (table of tables; track table) {
             <button
-              class="remove"
+              class="table-option"
               type="button"
-              [attr.aria-label]="'Remove this dish' | translate"
-              [disabled]="dishes.length === 1"
-              (click)="removeDish(i)"
+              [class.selected]="form.controls.table.value === table"
+              [attr.aria-pressed]="form.controls.table.value === table"
+              (click)="selectTable(table)"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              {{ table | translate }}
             </button>
-          </div>
+          }
+        </div>
+        @if (form.controls.table.touched && form.controls.table.invalid) {
+          <p class="error-text" id="table-error">{{ 'Please choose a table' | translate }}</p>
         }
-
-        <button class="add" type="button" (click)="addDish()">{{ '+ Add another dish' | translate }}</button>
       </fieldset>
 
-      <div class="field">
-        <label for="no-notes">{{ 'Notes' | translate }} <span class="opt">{{ '(optional)' | translate }}</span></label>
-        <textarea id="no-notes" rows="3" [placeholder]="'Allergies, no onions, birthday...' | translate"></textarea>
-      </div>
+      <div class="order-workspace">
+        <section class="dish-picker" aria-labelledby="dishes-title">
+          <h3 id="dishes-title">{{ 'Dishes' | translate }}</h3>
+          <div class="categories" role="group" [attr.aria-label]="'Menu categories' | translate">
+            @for (group of dishGroups; track group.label) {
+              <button
+                class="category"
+                type="button"
+                [disabled]="isSending()"
+                [attr.aria-pressed]="selectedCategory() === group.label"
+                (click)="selectedCategory.set(group.label)"
+              >
+                {{ group.label | translate }}
+              </button>
+            }
+          </div>
+          <div class="dish-options">
+            @for (dish of visibleDishes; track dish) {
+              <button
+                class="dish-option"
+                type="button"
+                [disabled]="isSending()"
+                [class.in-order]="dishQuantity(dish) > 0"
+                [attr.aria-label]="('Add dish' | translate) + ': ' + (dish | translate)"
+                (click)="addDish(dish)"
+              >
+                <span class="dish-plus" aria-hidden="true">+</span>
+                <span class="dish-name">{{ dish | translate }}</span>
+                @if (dishQuantity(dish) > 0) {
+                  <span class="dish-count" [attr.aria-label]="'Quantity' | translate">{{
+                    dishQuantity(dish)
+                  }}</span>
+                }
+              </button>
+            }
+          </div>
+        </section>
 
-      @if (errorMessage()) {
-        <p class="error-text">{{ (errorMessage()) | translate }}</p>
-      }
+        <section class="order-summary" aria-labelledby="summary-title">
+          <div class="summary-heading">
+            <h3 id="summary-title">{{ 'Order summary' | translate }}</h3>
+            <span class="summary-table">{{
+              form.controls.table.value || 'Choose a table' | translate
+            }}</span>
+          </div>
+          @if (dishes.length === 0) {
+            <div class="empty-order">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />
+              </svg>
+              <p>{{ 'No dishes added yet' | translate }}</p>
+              <span>{{ 'Choose a dish to start your order.' | translate }}</span>
+            </div>
+          } @else {
+            <ul class="summary-dishes">
+              @for (row of dishes.controls; track row; let i = $index) {
+                <li class="summary-dish">
+                  <b class="dish-name">{{ row.controls.name.value | translate }}</b>
+                  <div class="dish-actions">
+                    <div
+                      class="quantity-controls"
+                      role="group"
+                      [attr.aria-label]="
+                        ('Quantity' | translate) + ': ' + (row.controls.name.value | translate)
+                      "
+                    >
+                      <button
+                        type="button"
+                        [disabled]="isSending() || row.controls.quantity.value <= 1"
+                        [attr.aria-label]="
+                          ('Decrease quantity' | translate) +
+                          ': ' +
+                          (row.controls.name.value | translate)
+                        "
+                        (click)="changeQuantity(i, -1)"
+                      >
+                        −
+                      </button>
+                      <span class="quantity" aria-live="polite">{{
+                        row.controls.quantity.value
+                      }}</span>
+                      <button
+                        type="button"
+                        [disabled]="isSending()"
+                        [attr.aria-label]="
+                          ('Increase quantity' | translate) +
+                          ': ' +
+                          (row.controls.name.value | translate)
+                        "
+                        (click)="changeQuantity(i, 1)"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      class="remove"
+                      type="button"
+                      [disabled]="isSending()"
+                      [attr.aria-label]="
+                        ('Remove this dish' | translate) +
+                        ': ' +
+                        (row.controls.name.value | translate)
+                      "
+                      (click)="removeDish(i)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+          <p class="summary-total" aria-live="polite">
+            <span>{{ dishes.length }} {{ 'Dishes' | translate }}</span>
+            <span>{{ totalQuantity }} {{ 'Portions' | translate }}</span>
+          </p>
+        </section>
+      </div>
     </div>
 
     <footer class="m-foot">
-  <button class="btn ghost" type="button" (click)="onDashboard()">{{ 'Cancel' | translate }}</button>
-  <button class="btn" type="button" [disabled]="isSending()" (click)="send()">
-    {{ (isSending() ? 'Sending...' : 'Send to kitchen') | translate }}
-  </button>
-</footer>
+      @if (errorMessage()) {
+        <p class="error-text" role="alert">{{ errorMessage() | translate }}</p>
+      }
+      <div class="footer-actions">
+        <button class="btn ghost" type="button" [disabled]="isSending()" (click)="onDashboard()">
+          {{ 'Cancel' | translate }}
+        </button>
+        <button class="btn" type="button" [disabled]="isSending()" (click)="send()">
+          {{ (isSending() ? 'Sending...' : 'Send to kitchen') | translate }}
+        </button>
+      </div>
+    </footer>
   </section>
 </div>
